@@ -1,0 +1,95 @@
+services:
+
+  # ── PostgreSQL ───────────────────────────────────────────────────────────────
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-opscopilot}
+      POSTGRES_USER: ${POSTGRES_USER:-opscopilot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-opscopilot}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-opscopilot} -d ${POSTGRES_DB:-opscopilot}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "5432:5432"
+
+  # ── Backend ──────────────────────────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        INSTALL_TROCR: ${INSTALL_TROCR:-true}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_NAME: ${APP_NAME:-Ops Copilot}
+      APP_VERSION: ${APP_VERSION:-0.1.0}
+      DATABASE_URL_ASYNC: ${DATABASE_URL_ASYNC:-postgresql+asyncpg://opscopilot:opscopilot@db:5432/opscopilot}
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-opscopilot}:${POSTGRES_PASSWORD:-opscopilot}@db:5432/${POSTGRES_DB:-opscopilot}
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-opscopilot}
+      POSTGRES_USER: ${POSTGRES_USER:-opscopilot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-opscopilot}
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      AUTH_COOKIE_NAME: ${AUTH_COOKIE_NAME:-ops_copilot_session}
+      AUTH_SESSION_TTL_HOURS: ${AUTH_SESSION_TTL_HOURS:-12}
+      # Avoid inheriting unrelated host-wide DEBUG environment variables.
+      DEBUG: ${APP_DEBUG:-false}
+      DEMO_MODE: ${DEMO_MODE:-true}
+      DEMO_FORCE_OCR_FAILURE: ${DEMO_FORCE_OCR_FAILURE:-false}
+      DEMO_FORCE_LLM_FAILURE: ${DEMO_FORCE_LLM_FAILURE:-false}
+      OCR_PROVIDER: ${OCR_PROVIDER:-trocr}
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OCR_MODEL: ${OCR_MODEL:-microsoft/trocr-base-handwritten}
+      OCR_CONFIDENCE_THRESHOLD: ${OCR_CONFIDENCE_THRESHOLD:-0.6}
+      OCR_TIMEOUT_SECONDS: ${OCR_TIMEOUT_SECONDS:-180}
+      MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-10485760}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-30}
+      GEOCODER_PROVIDER: ${GEOCODER_PROVIDER:-nominatim}
+      GEOCODER_TIMEOUT_SECONDS: ${GEOCODER_TIMEOUT_SECONDS:-10}
+      UPLOAD_DIR: ${UPLOAD_DIR:-/app/uploads}
+      ROUTING_COEFF_PICKUP: ${ROUTING_COEFF_PICKUP:-1.0}
+      ROUTING_COEFF_DELIVERY: ${ROUTING_COEFF_DELIVERY:-1.0}
+      ROUTING_COEFF_CAPACITY: ${ROUTING_COEFF_CAPACITY:-0.5}
+      ROUTING_COEFF_WORKLOAD: ${ROUTING_COEFF_WORKLOAD:-0.35}
+      ROUTING_PRIORITY_BONUS_HIGH: ${ROUTING_PRIORITY_BONUS_HIGH:-3.0}
+      ROUTING_PRIORITY_BONUS_NORMAL: ${ROUTING_PRIORITY_BONUS_NORMAL:-1.0}
+      ROUTING_PRIORITY_BONUS_LOW: ${ROUTING_PRIORITY_BONUS_LOW:-0.0}
+      CORS_ORIGINS: ${CORS_ORIGINS:-["http://localhost:5173","http://localhost:3000","http://frontend:80"]}
+    volumes:
+      - uploads_data:/app/uploads
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # ── Frontend ──────────────────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"
+
+volumes:
+  postgres_data:
+  uploads_data:

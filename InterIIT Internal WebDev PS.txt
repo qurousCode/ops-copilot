@@ -1,0 +1,104 @@
+﻿Problem Statement: Ops Copilot for Disrupted Deliveries
+Duration: 22 - 30 Sep
+Background
+Delivery riders sometimes run out of space in their bags before finishing their route, and sometimes an address comes in as a photo of a handwritten or printed label instead of clean typed text. Build a tool that handles both problems: it reads photographed addresses automatically, suggests fixes when a rider gets stuck, and always lets a human make the final call before anything drastic actually happens.
+Problem Statement
+Build a web app that tracks a small group of delivery riders on a live map for one day. When an address comes in as a photo, an AI model reads the text off it. When a rider's bag is full or breaks down, another AI suggests how to reassign their remaining orders. The dispatcher (a human) checks and approves every suggestion before it takes effect, nothing happens automatically. Orders originate from multiple pickup sources (for example, different local stores or warehouses), not a single fixed depot.
+Requirements
+1. Order Intake & Simple Routing
+* Accept orders (address, weight, priority) via a form or a seed script.
+* Assign orders to riders respecting a bag-capacity limit per rider.
+* Initial rider positions are left to your design. Document your choice and reasoning in the README.
+* When a rider is full, remaining orders go to another rider or sit clearly marked as unassigned.
+* When multiple riders can accept an order, the system should consider factors such as remaining capacity, rider location, order priority, or delivery distance. The exact routing strategy is left to the implementation. 
+* Each order includes both a pickup location and a delivery address. Riders may need to travel to the pickup location before delivering.
+2. Live Map Dashboard
+* Plot riders and orders on a map.
+* Rider positions update as their state changes.
+* Unassigned orders are visible, never just missing.
+3. Pretrained Model: Address OCR
+* Some orders come in as a photographed address label instead of typed text.
+* Use a pretrained OCR model from Hugging Face (e.g., microsoft/trocr-base-printed) to extract text from the image.
+* Pass the extracted text to an LLM to clean it into a structured address.
+* Low-confidence results are marked "unplaced" rather than guessed.
+* The OCR pipeline should handle model/API failures gracefully.
+Note: This can be built as a single, small pipeline:
+Image → OCR → Raw Text → LLM → Structured Address
+
+
+4. Disruption Handling
+* Simulate a disruption scenario (e.g., a rider’s vehicle breaks down).
+* When this occurs, the LLM proposes a reassignment plan for that rider's remaining orders to the dispatcher.
+* The dispatcher can then accept, edit, or reject the proposal.
+* No AI-generated reassignment should take effect without explicit dispatcher approval.
+5. Basic Log
+Maintain a simple audit log showing:
+* Extracted OCR text
+* OCR/processing status
+* Proposed LLM decisions
+* Dispatcher edits
+* Final dispatcher actions
+* Timestamp of each action
+6. Resilience
+Ensure the application handles failures gracefully without crashing if an OCR or LLM API call fails or times out.
+* Display a clear error state.
+* Preserve the original order/image.
+* Allow the dispatcher to retry or manually enter the information.
+* Failed AI suggestions must never partially modify the order or rider state.
+At all times, every order must have a visible state such as UNASSIGNED, ASSIGNED, IN_TRANSIT, DELIVERED, or FAILED. An order must never disappear from the system as a result of reassignment or failure. 
+Deliverables
+1. Working Application: A deployed live link (optional but preferred) or a clean, runnable repository.
+2. GitHub Repository: Private source code repository with clear commit history.
+3. README: A brief document covering what you built, setup/run instructions, and potential future improvements.
+4. 3-Minute Video Demo: A video demonstrating the working project and architecture.
+Evaluation Rubric
+Criterion
+	Weight
+	What We're Looking For
+	Core Routing Logic
+	15%
+	Capacity constraints are respected and no order is lost
+	LLM/OCR Integration
+	20%
+	Structured proposal generated and human-approval boundary actually enforced in code 
+	Map Integration
+	15%
+	Live updates, unassigned orders visible, basic interaction works
+	Resilience
+	10%
+	Doesn't crash on a failed OCR or LLM call
+	Code Quality & Communication
+	20%
+	Structure, readability, commit hygiene, README clarity, and demo completeness
+	Deployment/Infra
+	20%
+	Deployment strategy and how production ready it is
+	Suggested Tech Stack (Open to any)
+Frontend
+* React + TypeScript + Vite
+* Leaflet / React-Leaflet for maps
+* Tailwind CSS for styling
+* WebSockets or Server-Sent Events (SSE) for live updates
+Backend
+* Python / NodeJs
+Model Integration
+* Hugging Face Transformers
+* PyTorch
+* microsoft/trocr-base-printed for OCR
+* OpenAI / Gemini / Anthropic / Ollama for LLM-based address cleaning and reassignment proposals
+* Structured JSON responses validated with Pydantic
+Infrastructure & Deployment
+* Docker is highly recommended. 
+* Cloud-based deployments are encouraged, but locally running Docker containers are also acceptable.
+Suggested Local Setup
+The application should ideally be runnable with:
+docker compose up --build
+
+
+This should start the required services without requiring the evaluator to manually install Python, Node.js, or database dependencies.
+The project should also provide a .env.example containing required configuration.
+
+
+* Make sure the repo is private and add judges as collaborators beforehand.
+           —  https://github.com/Cypher042
+           —   https://github.com/crypticsaiyan
